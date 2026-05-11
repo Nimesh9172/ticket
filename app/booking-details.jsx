@@ -65,21 +65,22 @@ function buildQrPayload(seasonId) {
 }
 
 /** Initial preview countdown (displayed as 04:59). */
-const PREVIEW_DURATION_SEC = 4 * 60 + 59;
+const PREVIEW_DURATION_SEC = 5 * 60;
 
 const TIMER_DIGIT_HEIGHT = 56;
 const TIMER_DIGIT_WIDTH = 30;
-const TIMER_ROLL_DURATION_MS = 430;
-const TIMER_ROLL_START_Y = -TIMER_DIGIT_HEIGHT;
-const TIMER_ROLL_EXIT_Y = TIMER_DIGIT_HEIGHT;
+const TIMER_ROLL_DURATION_MS = 520;
+const TIMER_ROLL_DISTANCE = Math.round(TIMER_DIGIT_HEIGHT * 0.86);
+const TIMER_ROLL_START_Y = -TIMER_ROLL_DISTANCE;
+const TIMER_ROLL_EXIT_Y = TIMER_ROLL_DISTANCE;
 
 const TIMER_ROLL_TIMING = {
   duration: TIMER_ROLL_DURATION_MS,
-  easing: Easing.out(Easing.cubic),
+  easing: Easing.bezier(0.22, 1, 0.36, 1),
 };
 const TIMER_ROLL_FADE = {
-  duration: TIMER_ROLL_DURATION_MS,
-  easing: Easing.out(Easing.quad),
+  duration: TIMER_ROLL_DURATION_MS - 80,
+  easing: Easing.bezier(0.25, 0.46, 0.45, 0.94),
 };
 
 function getMmSsParts(totalSeconds) {
@@ -158,7 +159,7 @@ function addCalendarDays(d, deltaDays) {
  */
 const RollingTimerDigit = memo(function RollingTimerDigit({
   value,
-  rollTrigger,
+  rollTrigger = value,
 }) {
   const previousValueRef = useRef(value);
   const previousTriggerRef = useRef(rollTrigger);
@@ -234,9 +235,11 @@ const RollingTimerDigit = memo(function RollingTimerDigit({
           </Animated.View>
         </>
       ) : (
-        <Text style={[styles.previewTimer, styles.previewTimerDigitText]}>
-          {value}
-        </Text>
+        <View style={styles.previewTimerDigitOverlay}>
+          <Text style={[styles.previewTimer, styles.previewTimerDigitText]}>
+            {value}
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -494,11 +497,11 @@ const styles = StyleSheet.create({
   backButton: {
     alignItems: "center",
     borderColor: "rgba(255,255,255,0.45)",
-    borderRadius: 16,
+    borderRadius: 30,
     borderWidth: 1.5,
-    height: 32,
+    height: 38,
     justifyContent: "center",
-    width: 32,
+    width: 38,
   },
   shareButton: {
     alignItems: "center",
@@ -508,12 +511,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 24,
+    fontFamily: "Poppins_500Medium",
+    fontSize: 18,
+    lineHeight: 20,
   },
   headerSubTitle: {
     color: "rgba(255,255,255,0.8)",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Poppins_400Regular",
     fontSize: 12,
   },
   content: {
@@ -580,7 +584,7 @@ const styles = StyleSheet.create({
   previewTimerColon: {
     color: "#FF0000",
     fontFamily: "Poppins_800ExtraBold",
-    fontSize: 44,
+    fontSize: 35,
     includeFontPadding: false,
     lineHeight: TIMER_DIGIT_HEIGHT,
     textAlign: "center",
@@ -589,7 +593,7 @@ const styles = StyleSheet.create({
   previewTimer: {
     color: "#FF0000",
     fontFamily: "Poppins_700Bold",
-    fontSize: 44,
+    fontSize: 35,
     lineHeight: TIMER_DIGIT_HEIGHT,
   },
   previewTimerDigitText: {
@@ -615,7 +619,7 @@ const styles = StyleSheet.create({
   previewDate: {
     color: "#FF9F00",
     fontFamily: "Poppins_500Medium",
-    fontSize: 23,
+    fontSize: 20,
     lineHeight: 30,
     marginTop: 3,
   },
@@ -784,8 +788,8 @@ const styles = StyleSheet.create({
   },
   dynamicPreview: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 15,
+    fontFamily: "Poppins_500Medium",
+    fontSize: 14,
     textAlign: "center",
   },
 });

@@ -121,12 +121,12 @@ const styles = StyleSheet.create({
   date: {
     color: "#FFFFFF",
     fontFamily: "Poppins_400Regular",
-    fontSize: 13,
+    fontSize: 12,
   },
   rule: {
     backgroundColor: "rgba(255,255,255,0.2)",
     height: 1,
-    marginVertical: 9,
+    marginVertical: 8,
   },
   stationRow: {
     flexDirection: "row",
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   stationCode: {
     color: "#FFFFFF",
     fontFamily: "Poppins_400Regular",
-    fontSize: 13,
+    fontSize: 12,
     letterSpacing: 1.2,
     textTransform: "uppercase",
   },
