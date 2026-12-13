@@ -1,86 +1,89 @@
+import { BOOKING, getBookingDates, HEADER_BLUE } from "@/constants/ticket";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import * as Brightness from "expo-brightness";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
+    memo,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
 } from "react";
 import {
-  ImageBackground,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
+    Image,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import Animated, {
-  cancelAnimation,
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
+    cancelAnimation,
+    Easing,
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const PAGE_BACKGROUND = "#D3D3D3";
-const TICKET_PAPER = "#FBF5F2";
-const TICKET_GREEN = "#B8F18E";
-const NOTCH_FILL = "#D3D3D3";
+const PAGE_BACKGROUND = "#E6E6E6";
+const TICKET_PAPER = "#F7F7F7";
 
-const QR_SEASON_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const QR_SEASON_DIGITS = "0123456789";
+const PREVIEW_HEIGHT = 196;
+const PREVIEW_SIDE_WIDTH = 24;
+const PREVIEW_DASH_COUNT = 28;
 
-/**
- * Fixed prefix X03 + 7 chars; at least one digit in the middle five positions
- * (not first/last of the suffix), rest uppercase letters — e.g. X03ZE4PIAG.
- */
-function generateSeasonTicketId() {
-  const suffix = [];
-  const digitIndex = 1 + Math.floor(Math.random() * 5);
-  for (let i = 0; i < 7; i += 1) {
-    if (i === digitIndex) {
-      suffix.push(
-        QR_SEASON_DIGITS[Math.floor(Math.random() * QR_SEASON_DIGITS.length)],
-      );
-    } else {
-      suffix.push(
-        QR_SEASON_LETTERS[Math.floor(Math.random() * QR_SEASON_LETTERS.length)],
-      );
-    }
-  }
-  return `X03${suffix.join("")}`;
-}
-
-const QR_VALUE_TEMPLATE =
-  "UTS|SEASON|__SEASON_ID__|RI8666|7972861253|VIRAR|ANDHERI|IRT>BSR|39KM|BOOKED:2026-05-06T08:25:09|VALID:2026-05-07:2026-06-06|MONTHLY|AC-EMU|FIRST|1870.00|NAME:NIMESH VISHWAKARMA|AGE:27|ID:BFXPV8990RUTS|SEASON|__SEASON_ID__|RI8666|7972861253|VIRAR|ANDHERI|IRT>BSR|39KM|BOOKED:2026-05-06T08:25:09|VALID:2026-05-07:2026-06-06|MONTHLY|AC-EMU|FIRST|1870.00|NAME:NIMESH VISHWAKARMA|AGE:27|ID:BFXPV8990RUTS|SEASON|__SEASON_ID__|RI8666|7972861253|VIRAR|ANDHERI|IRT>BSR|39KM|BOOKED:2026-05-06T08:25:09|VALID:2026-05-07:2026-06-06|MONTHLY|AC-EMU|FIRST|1870.00|NAME:NIMESH VISHWAKARMA|AGE:27|ID:BFXPV8990R";
-
-function buildQrPayload(seasonId) {
-  return QR_VALUE_TEMPLATE.replaceAll("__SEASON_ID__", seasonId);
+/** Side strip of the preview banner: rotated label next to a dashed edge. */
+function PreviewSideStrip({ side, label }) {
+  const isLeft = side === "left";
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.previewSide,
+        isLeft ? styles.previewSideLeft : styles.previewSideRight,
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.previewSideText,
+          isLeft ? styles.previewSideTextLeft : styles.previewSideTextRight,
+        ]}
+      >
+        {label}
+      </Text>
+      <View
+        style={[
+          styles.previewDashColumn,
+          isLeft ? styles.previewDashColumnLeft : styles.previewDashColumnRight,
+        ]}
+      >
+        {Array.from({ length: PREVIEW_DASH_COUNT }, (_, i) => (
+          <View key={i} style={styles.previewDash} />
+        ))}
+      </View>
+    </View>
+  );
 }
 
 /** Initial preview countdown (displayed as 04:59). */
-const PREVIEW_DURATION_SEC = 5 * 60;
+const PREVIEW_DURATION_SEC = 4 * 60 + 59;
 
-const TIMER_DIGIT_HEIGHT = 56;
-const TIMER_DIGIT_WIDTH = 30;
-const TIMER_ROLL_DURATION_MS = 520;
-const TIMER_ROLL_DISTANCE = Math.round(TIMER_DIGIT_HEIGHT * 0.86);
-const TIMER_ROLL_START_Y = -TIMER_ROLL_DISTANCE;
-const TIMER_ROLL_EXIT_Y = TIMER_ROLL_DISTANCE;
+const TIMER_DIGIT_HEIGHT = 48;
+const TIMER_PAIR_WIDTH = 50;
+const TIMER_ROLL_MS = 480;
 
 const TIMER_ROLL_TIMING = {
-  duration: TIMER_ROLL_DURATION_MS,
-  easing: Easing.bezier(0.22, 1, 0.36, 1),
-};
-const TIMER_ROLL_FADE = {
-  duration: TIMER_ROLL_DURATION_MS - 80,
-  easing: Easing.bezier(0.25, 0.46, 0.45, 0.94),
+  duration: TIMER_ROLL_MS,
+  easing: Easing.out(Easing.cubic),
 };
 
 function getMmSsParts(totalSeconds) {
@@ -93,154 +96,87 @@ function getMmSsParts(totalSeconds) {
   };
 }
 
-const MONTHS_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-/** Local calendar date minus `daysBack`, same clock time as `now`. */
-function bookingCalendarDaysAgoAtNowClock(daysBack = 2, now = new Date()) {
-  return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - daysBack,
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
-  );
-}
-
-function formatPreviewBookingLineFromDate(d) {
-  const day = String(d.getDate()).padStart(2, "0");
-  const mon = MONTHS_SHORT[d.getMonth()];
-  const yyyy = d.getFullYear();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mi = String(d.getMinutes()).padStart(2, "0");
-  return `${day} ${mon} ${yyyy}, ${hh}:${mi}`;
-}
-
-function formatBookedOnLineFromDate(d) {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mi = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
-}
-
-function formatDateOnlyDdMmYyyy(d) {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-/** Calendar date of `d` (local), plus `deltaDays`. */
-function addCalendarDays(d, deltaDays) {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() + deltaDays);
-  return x;
-}
-
 /**
- * Owns countdown state so the booking screen doesn't re-render every second
- * (avoids jitter from layout + QR + ScrollView subtree).
+ * Minutes and seconds each roll as one two-digit block, so both glyphs move
+ * together. The new pair sits above the settled pair and both slide down one cell.
  */
-const RollingTimerDigit = memo(function RollingTimerDigit({
-  value,
-  rollTrigger = value,
-}) {
-  const previousValueRef = useRef(value);
-  const previousTriggerRef = useRef(rollTrigger);
-  const rollIdRef = useRef(0);
-  const [roll, setRoll] = useState(null);
+const RollingTimerPair = memo(function RollingTimerPair({ value }) {
+  const translateY = useSharedValue(-TIMER_DIGIT_HEIGHT);
+  const [incoming, setIncoming] = useState(value);
+  const [settled, setSettled] = useState(value);
+  const settledRef = useRef(value);
+  const rollingRef = useRef(false);
+  const pendingRef = useRef(null);
 
-  const outgoingY = useSharedValue(0);
-  const outgoingOpacity = useSharedValue(1);
-  const incomingY = useSharedValue(0);
-  const incomingOpacity = useSharedValue(1);
-
-  const outgoingStyle = useAnimatedStyle(() => ({
-    opacity: outgoingOpacity.value,
-    transform: [{ translateY: outgoingY.value }],
-  }));
-  const incomingStyle = useAnimatedStyle(() => ({
-    opacity: incomingOpacity.value,
-    transform: [{ translateY: incomingY.value }],
+  const reelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
   }));
 
-  useLayoutEffect(() => {
-    if (previousTriggerRef.current === rollTrigger) return;
-    rollIdRef.current += 1;
-    setRoll({
-      id: rollIdRef.current,
-      from: previousValueRef.current,
-      to: value,
-    });
-    previousValueRef.current = value;
-    previousTriggerRef.current = rollTrigger;
-  }, [rollTrigger, value]);
+  const settle = useCallback((next) => {
+    settledRef.current = next;
+    rollingRef.current = false;
+    setSettled(next);
+  }, []);
+
+  useEffect(() => {
+    if (value === settledRef.current) return;
+    pendingRef.current = value;
+    rollingRef.current = true;
+    setIncoming(value);
+  }, [value]);
 
   useLayoutEffect(() => {
-    if (!roll) return;
+    if (!rollingRef.current) {
+      if (incoming === settled) translateY.value = -TIMER_DIGIT_HEIGHT;
+      return;
+    }
+    const next = pendingRef.current;
+    if (next == null || incoming !== next) return;
+    pendingRef.current = null;
 
-    cancelAnimation(outgoingY);
-    cancelAnimation(outgoingOpacity);
-    cancelAnimation(incomingY);
-    cancelAnimation(incomingOpacity);
-
-    outgoingY.value = 0;
-    outgoingOpacity.value = 1;
-    incomingY.value = TIMER_ROLL_START_Y;
-    incomingOpacity.value = 0;
-
-    outgoingY.value = withTiming(TIMER_ROLL_EXIT_Y, TIMER_ROLL_TIMING);
-    outgoingOpacity.value = withTiming(0, TIMER_ROLL_FADE);
-    incomingY.value = withTiming(0, TIMER_ROLL_TIMING);
-    incomingOpacity.value = withTiming(1, TIMER_ROLL_FADE, (finished) => {
-      if (finished) runOnJS(setRoll)(null);
+    cancelAnimation(translateY);
+    translateY.value = -TIMER_DIGIT_HEIGHT;
+    translateY.value = withTiming(0, TIMER_ROLL_TIMING, (finished) => {
+      if (finished) runOnJS(settle)(next);
     });
-  }, [incomingOpacity, incomingY, outgoingOpacity, outgoingY, roll]);
+  }, [incoming, settle, settled, translateY]);
 
   return (
-    <View style={styles.previewTimerDigitSlot}>
-      {roll ? (
-        <>
-          <Animated.View
-            key={`out-${roll.id}`}
-            style={[styles.previewTimerDigitOverlay, outgoingStyle]}
-          >
-            <Text style={[styles.previewTimer, styles.previewTimerDigitText]}>
-              {roll.from}
-            </Text>
-          </Animated.View>
-          <Animated.View
-            key={`in-${roll.id}`}
-            style={[styles.previewTimerDigitOverlay, incomingStyle]}
-          >
-            <Text style={[styles.previewTimer, styles.previewTimerDigitText]}>
-              {roll.to}
-            </Text>
-          </Animated.View>
-        </>
-      ) : (
-        <View style={styles.previewTimerDigitOverlay}>
-          <Text style={[styles.previewTimer, styles.previewTimerDigitText]}>
-            {value}
-          </Text>
-        </View>
-      )}
+    <View collapsable={false} style={styles.previewTimerPairSlot}>
+      <Animated.View style={[styles.previewTimerReel, reelStyle]}>
+        <Text style={styles.previewTimerPairText}>{incoming}</Text>
+        <Text style={styles.previewTimerPairText}>{settled}</Text>
+      </Animated.View>
+    </View>
+  );
+});
+
+/** Fills left to right as the preview countdown elapses. */
+const PreviewTimeBar = memo(function PreviewTimeBar() {
+  const [secondsLeft, setSecondsLeft] = useState(PREVIEW_DURATION_SEC);
+  const [trackWidth, setTrackWidth] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setSecondsLeft((prev) => (prev <= 0 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const filled = 1 - secondsLeft / PREVIEW_DURATION_SEC;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={styles.previewTimeTrack}
+      onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+    >
+      <View
+        style={[
+          styles.previewTimeFill,
+          { width: Math.max(0, trackWidth * filled) },
+        ]}
+      />
     </View>
   );
 });
@@ -261,38 +197,69 @@ const PreviewCountdownTimer = memo(function PreviewCountdownTimer() {
   return (
     <View style={styles.previewTimerWrap}>
       <View style={styles.previewTimerRow}>
-        <RollingTimerDigit value={timerMm[0]} rollTrigger={timerMm} />
-        <RollingTimerDigit value={timerMm[1]} rollTrigger={timerMm} />
+        <RollingTimerPair value={timerMm} />
         <Text style={styles.previewTimerColon}>:</Text>
-        <RollingTimerDigit value={timerSs[0]} rollTrigger={timerSs} />
-        <RollingTimerDigit value={timerSs[1]} rollTrigger={timerSs} />
+        <RollingTimerPair value={timerSs} />
       </View>
     </View>
   );
 });
 
+function DetailField({ label, value, align }) {
+  const right = align === "right";
+  return (
+    <View style={[styles.field, right && styles.fieldRight]}>
+      <Text style={[styles.fieldLabel, right && styles.textRight]}>
+        {label}
+      </Text>
+      <Text style={[styles.fieldValue, right && styles.textRight]}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 export default function BookingDetails() {
   const router = useRouter();
-  const {
-    previewBookingDateTime,
-    bookedOnDateTime,
-    validFromDate,
-    validTillDate,
-  } = useMemo(() => {
-    const ref = bookingCalendarDaysAgoAtNowClock(2);
-    const till = addCalendarDays(ref, 30);
-    return {
-      previewBookingDateTime: formatPreviewBookingLineFromDate(ref),
-      bookedOnDateTime: formatBookedOnLineFromDate(ref),
-      validFromDate: formatDateOnlyDdMmYyyy(ref),
-      validTillDate: formatDateOnlyDdMmYyyy(till),
-    };
-  }, []);
+  const dates = useMemo(() => getBookingDates(), []);
 
-  const { seasonTicketId, qrPayload } = useMemo(() => {
-    const id = generateSeasonTicketId();
-    return { seasonTicketId: id, qrPayload: buildQrPayload(id) };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let previousBrightness = null;
+      let active = true;
+
+      const restoreBrightness = async () => {
+        try {
+          if (Platform.OS === "android") {
+            await Brightness.restoreSystemBrightnessAsync();
+            return;
+          }
+          if (previousBrightness == null) return;
+          await Brightness.setBrightnessAsync(previousBrightness);
+        } catch {
+          // Brightness APIs are unavailable on some platforms/web.
+        }
+      };
+
+      (async () => {
+        try {
+          previousBrightness = await Brightness.getBrightnessAsync();
+          if (!active) return;
+          await Brightness.setBrightnessAsync(1);
+          if (!active) {
+            await restoreBrightness();
+          }
+        } catch {
+          // Brightness APIs are unavailable on some platforms/web.
+        }
+      })();
+
+      return () => {
+        active = false;
+        restoreBrightness();
+      };
+    }, []),
+  );
 
   const handleBackPress = () => {
     if (router.canGoBack()) {
@@ -304,7 +271,7 @@ export default function BookingDetails() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <StatusBar style="light" backgroundColor="#065ADD" />
+      <StatusBar style="light" backgroundColor={HEADER_BLUE} />
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
@@ -322,113 +289,137 @@ export default function BookingDetails() {
               </Pressable>
               <View>
                 <Text style={styles.headerTitle}>Booking Details</Text>
-                <Text style={styles.headerSubTitle}>Mobile: 7972861253</Text>
+                <Text style={styles.headerSubTitle}>
+                  Mobile: {BOOKING.mobile}
+                </Text>
               </View>
             </View>
             <View style={styles.shareButton}>
-              <MaterialCommunityIcons
-                name="share-variant"
-                color="#FFFFFF"
-                size={23}
-              />
+              <MaterialCommunityIcons name="menu" color="#FFFFFF" size={26} />
             </View>
           </View>
         </View>
 
-        <View style={styles.content}>
-          <Text style={styles.thankYou}>
-            Thank You Nimesh Vishwakarma, Happy Journey !
+        <View style={styles.thankYouBand}>
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            numberOfLines={1}
+            style={styles.thankYou}
+          >
+            {BOOKING.thankYou}
           </Text>
+        </View>
 
+        <View style={styles.content}>
           <View style={styles.ticketCard}>
-            <ImageBackground
-              source={require("../assets/images/ticketbg.png")}
-              resizeMode="cover"
-              style={styles.previewCard}
-              fadeDuration={0}
-            >
-              <Text style={styles.dynamicPreview}>
-                Dymanic Preview will close in
-              </Text>
-              <PreviewCountdownTimer />
-
-              <Text style={styles.previewLabel}>
-                Ticket Booking Date & Time
-              </Text>
-              <Text style={styles.previewDate}>{previewBookingDateTime}</Text>
-              <Text style={styles.previewCode}>RI8666</Text>
-              <Text style={styles.previewTransfer}>
-                Ticket is Non-Transferable
-              </Text>
-            </ImageBackground>
+            <View style={styles.previewBlueStrip} />
+            <View style={styles.previewCard}>
+              <Image
+                fadeDuration={0}
+                resizeMode="cover"
+                source={require("../assets/images/ticketbg.png")}
+                style={styles.previewImage}
+              />
+              <PreviewSideStrip side="left" label="INDIAN RAILWAYS" />
+              <PreviewSideStrip side="right" label="भारतीय रेल" />
+              <View style={styles.previewContent}>
+                <Text style={styles.dynamicPreview}>
+                  {BOOKING.previewHeading}
+                </Text>
+                <PreviewCountdownTimer />
+                <Text style={styles.previewLabel}>{BOOKING.previewLabel}</Text>
+                <Text style={styles.previewDate}>{dates.previewDateTime}</Text>
+                <Text style={styles.previewCode}>{BOOKING.bookingCode}</Text>
+                <Text style={styles.previewTransfer}>
+                  {BOOKING.nonTransferable}
+                </Text>
+              </View>
+              <PreviewTimeBar />
+            </View>
 
             <View style={styles.ticketBody}>
-              <View style={styles.sectionRow}>
-                <Text style={styles.rowMain}>Season Ticket</Text>
-                <Text style={styles.rowRightStrong}>{seasonTicketId}</Text>
+              <View style={styles.seasonRow}>
+                <View>
+                  <Text style={styles.fieldLabel}>Season Ticket</Text>
+                  <Text style={styles.fieldValue}>{BOOKING.seasonId}</Text>
+                </View>
+                <View style={styles.activeBadge}>
+                  <View style={styles.activeDot} />
+                  <Text style={styles.activeText}>{BOOKING.status}</Text>
+                </View>
               </View>
 
-              <View style={styles.stationRow}>
-                <Text style={styles.station}>VIRAR</Text>
-                <Text style={styles.distance}>- 60 km -</Text>
-                <Text style={styles.station}>CHURCHGATE</Text>
-              </View>
-
-              <View style={styles.sectionRow}>
-                <Text style={styles.rowSub}>Via</Text>
-                <Text style={styles.rowSub}>Booked on</Text>
-              </View>
-              <View style={styles.sectionRow}>
-                <Text style={styles.rowMain}>IRT{">"}BSR</Text>
-                <Text style={styles.rowMain}>{bookedOnDateTime}</Text>
-              </View>
-
-              <View style={styles.sectionRow}>
-                <Text style={styles.rowSub}>Valid From</Text>
-                <Text style={styles.rowSub}>*Valid Till</Text>
-              </View>
-              <View style={styles.sectionRow}>
-                <Text style={styles.rowMain}>{validFromDate}</Text>
-                <Text style={styles.rowMain}>{validTillDate}</Text>
-              </View>
-
-              <Text style={styles.planText}>
-                MONTHLY | AC-EMU | FIRST | ₹ 2205.00
-              </Text>
-              <View style={styles.passengerDivider}>
-                <View style={styles.divider} />
-                <View
-                  pointerEvents="none"
-                  style={[styles.edgeNotch, styles.leftNotch]}
-                />
-                <View
-                  pointerEvents="none"
-                  style={[styles.edgeNotch, styles.rightNotch]}
+              <View style={styles.gridRow}>
+                <DetailField label="Source" value={BOOKING.source} />
+                <DetailField
+                  align="right"
+                  label="Destination"
+                  value={BOOKING.destination}
                 />
               </View>
-
-              <View style={styles.sectionRow}>
-                <View>
-                  <Text style={styles.rowSub}>Name</Text>
-                  <Text style={styles.rowMain}>Nimesh Vishwakarma</Text>
-                </View>
-                <View style={styles.rightCol}>
-                  <Text style={styles.rowSub}>Age</Text>
-                  <Text style={styles.rowMain}>27 years</Text>
-                </View>
+              <View style={styles.gridRow}>
+                <DetailField label="Distance" value={BOOKING.distance} />
+                <DetailField
+                  align="right"
+                  label="Booked on"
+                  value={dates.bookedOn}
+                />
+              </View>
+              <View style={styles.gridRow}>
+                <DetailField label="Ticket Type" value={BOOKING.ticketType} />
+                <DetailField
+                  align="right"
+                  label="Train Types"
+                  value={BOOKING.trainTypes}
+                />
+              </View>
+              <View style={styles.gridRow}>
+                <DetailField label="Class" value={BOOKING.travelClass} />
+                <DetailField align="right" label="Fare" value={BOOKING.fare} />
+              </View>
+              <View style={styles.gridRow}>
+                <DetailField label="Valid From" value={dates.validFrom} />
+                <DetailField
+                  align="right"
+                  label="Valid Upto"
+                  value={dates.validUpto}
+                />
               </View>
 
-              <View style={styles.sectionRow}>
-                <View>
-                  <Text style={styles.rowSub}>ID Type</Text>
-                  <Text style={styles.rowMain}>PAN Card</Text>
-                </View>
-                <View style={styles.rightCol}>
-                  <Text style={styles.rowSub}>ID Number</Text>
-                  <Text style={styles.rowMain}>BFXPV8990R</Text>
-                </View>
+              <View style={styles.viaPill}>
+                <MaterialCommunityIcons
+                  name="call-split"
+                  color="#4E4946"
+                  size={14}
+                  style={styles.viaIcon}
+                />
+                <Text style={styles.viaText}>{BOOKING.via}</Text>
+              </View>
+
+              <View style={styles.tearRow}>
+                <View style={styles.tearLine} />
+                <View style={[styles.tearNotch, styles.tearNotchLeft]} />
+                <View style={[styles.tearNotch, styles.tearNotchRight]} />
+              </View>
+
+              <View style={styles.gridRow}>
+                <DetailField label="Name" value={BOOKING.passengerName} />
+                <DetailField align="right" label="Age" value={BOOKING.age} />
+              </View>
+              <View style={styles.gridRowLast}>
+                <DetailField
+                  label={BOOKING.idTypeLabel}
+                  value={BOOKING.idType}
+                />
+                <DetailField
+                  align="right"
+                  label="ID Number"
+                  value={BOOKING.idNumber}
+                />
               </View>
             </View>
+            <View style={styles.ticketBlueBar} />
           </View>
 
           <View style={styles.noteBanner}>
@@ -441,7 +432,7 @@ export default function BookingDetails() {
 
           <View style={styles.qrWrap}>
             <QRCode
-              value={qrPayload}
+              value={dates.qrValue}
               size={225}
               color="#15110F"
               backgroundColor={TICKET_PAPER}
@@ -473,13 +464,13 @@ export default function BookingDetails() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#065ADD",
+    backgroundColor: HEADER_BLUE,
   },
   scroll: {
     backgroundColor: PAGE_BACKGROUND,
   },
   header: {
-    backgroundColor: "#065ADD",
+    backgroundColor: HEADER_BLUE,
     paddingBottom: 12,
     paddingHorizontal: 14,
     paddingTop: 8,
@@ -496,7 +487,7 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignItems: "center",
-    borderColor: "rgba(255,255,255,0.45)",
+    borderColor: "#FFFFFF",
     borderRadius: 30,
     borderWidth: 1.5,
     height: 38,
@@ -511,56 +502,135 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 18,
-    lineHeight: 20,
+    lineHeight: 22,
   },
   headerSubTitle: {
     color: "rgba(255,255,255,0.8)",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 12,
+  },
+  thankYouBand: {
+    backgroundColor: "#FFFFFF",
+    paddingBottom: 10,
+    paddingHorizontal: 10,
+    paddingTop: 12,
   },
   content: {
     paddingBottom: 28,
     paddingHorizontal: 12,
-    // paddingTop: 14,
+    paddingTop: 10,
   },
   thankYou: {
-    color: "#413632",
-    backgroundColor: TICKET_PAPER,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    fontFamily: "Poppins_500Medium",
+    color: "#6E6764",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 12,
-    marginBottom: 12,
+    textAlign: "center",
   },
   ticketCard: {
-    backgroundColor: TICKET_PAPER,
-    borderBottomWidth: 11,
-    borderColor: TICKET_GREEN,
-    borderRadius: 12,
-    borderTopWidth: 8,
-    boxShadow: "0px 4px 12px rgba(0, 0, 0, 0.1)",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.08)",
     overflow: "hidden",
   },
   ticketBody: {
-    backgroundColor: TICKET_PAPER,
-    borderColor: TICKET_GREEN,
-    borderTopWidth: 5,
-    paddingBottom: 13,
-    paddingHorizontal: 9,
-    paddingTop: 11,
+    backgroundColor: "#FFFFFF",
+    paddingBottom: 8,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+  },
+  previewBlueStrip: {
+    backgroundColor: "#B0D8E2",
+    height: 16,
+    width: "100%",
   },
   previewCard: {
-    alignItems: "center",
-    paddingTop: 9,
+    alignSelf: "stretch",
+    backgroundColor: "#0B0B0B",
+    height: PREVIEW_HEIGHT,
+    justifyContent: "center",
+    overflow: "hidden",
     width: "100%",
-    height: 180,
-    position: "relative",
+  },
+  previewImage: {
+    height: "100%",
+    left: 0,
+    position: "absolute",
+    top: 0,
+    width: "100%",
+  },
+  previewSide: {
+    backgroundColor: "#0B0B0B",
+    bottom: 0,
+    position: "absolute",
+    top: 0,
+    width: PREVIEW_SIDE_WIDTH,
+  },
+  previewSideLeft: {
+    left: 0,
+  },
+  previewSideRight: {
+    right: 0,
+  },
+  previewSideText: {
+    color: "#A6A6A6",
+    fontSize: 13,
+    fontWeight: "700",
+    left: (PREVIEW_SIDE_WIDTH - 1 - PREVIEW_HEIGHT) / 2,
+    letterSpacing: 0.3,
+    lineHeight: 18,
+    position: "absolute",
+    textAlign: "center",
+    top: (PREVIEW_HEIGHT - 18) / 2,
+    width: PREVIEW_HEIGHT,
+  },
+  previewSideTextLeft: {
+    fontFamily: "Montserrat_700Bold",
+    transform: [{ rotate: "-90deg" }],
+  },
+  previewSideTextRight: {
+    fontSize: 16,
+    left: (PREVIEW_SIDE_WIDTH + 1 - PREVIEW_HEIGHT) / 2,
+    transform: [{ rotate: "90deg" }],
+  },
+  previewDashColumn: {
+    bottom: 0,
+    justifyContent: "space-evenly",
+    position: "absolute",
+    top: 0,
+    width: 1,
+  },
+  previewDashColumnLeft: {
+    right: 0,
+  },
+  previewDashColumnRight: {
+    left: 0,
+  },
+  previewDash: {
+    backgroundColor: "#FFFFFF",
+    height: 6,
+    width: 1,
+  },
+  previewContent: {
+    alignItems: "center",
+    paddingHorizontal: PREVIEW_SIDE_WIDTH + 4,
+  },
+  previewTimeTrack: {
+    backgroundColor: "#D5D5D5",
+    bottom: 0,
+    height: 5,
+    left: 0,
+    position: "absolute",
+    right: 0,
+  },
+  previewTimeFill: {
+    backgroundColor: "#B0D8E2",
+    height: "100%",
   },
   previewHeading: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_700Bold",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 13,
   },
   previewTimerWrap: {
@@ -570,192 +640,196 @@ const styles = StyleSheet.create({
   },
   previewTimerRow: {
     alignItems: "center",
+    borderRadius: 1,
     flexDirection: "row",
-    justifyContent: "center",
-    minHeight: TIMER_DIGIT_HEIGHT,
-  },
-  previewTimerDigitSlot: {
-    alignItems: "center",
     height: TIMER_DIGIT_HEIGHT,
     justifyContent: "center",
     overflow: "hidden",
-    width: TIMER_DIGIT_WIDTH,
   },
-  previewTimerColon: {
-    color: "#FF0000",
-    fontFamily: "Poppins_800ExtraBold",
-    fontSize: 35,
-    includeFontPadding: false,
-    lineHeight: TIMER_DIGIT_HEIGHT,
-    textAlign: "center",
-    width: 22,
-  },
-  previewTimer: {
-    color: "#FF0000",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 35,
-    lineHeight: TIMER_DIGIT_HEIGHT,
-  },
-  previewTimerDigitText: {
-    includeFontPadding: false,
-    textAlign: "center",
-    width: TIMER_DIGIT_WIDTH,
-  },
-  previewTimerDigitOverlay: {
-    alignItems: "center",
+  previewTimerPairSlot: {
+    borderRadius: 1,
     height: TIMER_DIGIT_HEIGHT,
-    justifyContent: "center",
+    overflow: "hidden",
+    width: TIMER_PAIR_WIDTH,
+  },
+  previewTimerReel: {
     left: 0,
     position: "absolute",
-    right: 0,
     top: 0,
-    width: TIMER_DIGIT_WIDTH,
+    width: TIMER_PAIR_WIDTH,
+  },
+  previewTimerColon: {
+    color: "#FF3D00",
+    fontFamily: "Montserrat_800ExtraBold",
+    fontSize: 32,
+    height: TIMER_DIGIT_HEIGHT,
+    includeFontPadding: false,
+    lineHeight: TIMER_DIGIT_HEIGHT,
+    marginHorizontal: 6,
+    textAlign: "center",
+    width: 14,
+  },
+  previewTimerPairText: {
+    color: "#FF3D00",
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 34,
+    height: TIMER_DIGIT_HEIGHT,
+    includeFontPadding: false,
+    letterSpacing: 1,
+    lineHeight: TIMER_DIGIT_HEIGHT,
+    textAlign: "center",
+    width: TIMER_PAIR_WIDTH,
   },
   previewLabel: {
-    color: "#C7B2A8",
-    fontFamily: "Poppins_500Medium",
+    color: "#E6E6E6",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 11,
+    marginTop: 2,
   },
   previewDate: {
-    color: "#FF9F00",
-    fontFamily: "Poppins_500Medium",
+    color: "#FFB21E",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 20,
-    lineHeight: 30,
-    marginTop: 3,
+    lineHeight: 28,
+    marginTop: 2,
   },
   previewCode: {
-    color: "#DDD2C9",
-    fontFamily: "Poppins_500Medium",
+    color: "#FFFFFF",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 12,
-    lineHeight: 15,
+    lineHeight: 17,
     marginTop: 1,
   },
   previewTransfer: {
-    color: "#DDD2C9",
-    fontFamily: "Poppins_500Medium",
-    fontSize: 11,
-    lineHeight: 15,
+    color: "#FFFFFF",
+    fontFamily: "Montserrat_500Medium",
+    fontSize: 12,
+    lineHeight: 16,
   },
-  railwaysLeft: {
-    color: "#D1CBC8",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 11,
-    left: -22,
-    letterSpacing: 1,
-    position: "absolute",
-    top: 77,
-    transform: [{ rotate: "-90deg" }],
-  },
-  railwaysRight: {
-    color: "#D1CBC8",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 11,
-    letterSpacing: 1,
-    position: "absolute",
-    right: -13,
-    top: 75,
-    transform: [{ rotate: "90deg" }],
-  },
-  previewDash: {
-    borderLeftColor: "rgba(255,255,255,0.68)",
-    borderLeftWidth: 1,
-    borderStyle: "dashed",
-    bottom: 0,
-    position: "absolute",
-    top: 0,
-    width: 0,
-  },
-  previewDashLeft: {
-    left: 31,
-  },
-  previewDashRight: {
-    right: 31,
-  },
-  sectionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  rowMain: {
-    color: "#473B37",
-    fontFamily: "Poppins_500Medium",
-    fontSize: 13,
-  },
-  rowRightStrong: {
-    color: "#473B37",
-    fontFamily: "Poppins_700Bold",
-    fontSize: 13,
-  },
-  stationRow: {
+  seasonRow: {
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  activeBadge: {
+    alignItems: "center",
+    backgroundColor: "#D8F5C8",
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  activeDot: {
+    backgroundColor: "#2EAE3A",
+    borderRadius: 2.5,
+    height: 4,
+    width: 4,
+  },
+  activeText: {
+    color: "#2EAE3A",
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 10,
+  },
+  gridRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 13,
+  },
+  gridRowLast: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 6,
-    marginTop: 1,
   },
-  station: {
-    color: "#413632",
-    fontFamily: "Poppins_500Medium",
-    fontSize: 13,
+  field: {
+    flex: 1,
   },
-  distance: {
-    color: "#766863",
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-  },
-  rowSub: {
-    color: "#756965",
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-  },
-  rightCol: {
+  fieldRight: {
     alignItems: "flex-end",
   },
-  planText: {
-    color: "#756965",
-    fontFamily: "Poppins_500Medium",
+  fieldLabel: {
+    color: "#6E6866",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 11,
-    marginTop: 3,
+    includeFontPadding: false,
+    marginBottom: 1,
   },
-  passengerDivider: {
-    height: 32,
+  fieldValue: {
+    color: "#2B2422",
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 12,
+    includeFontPadding: false,
+  },
+  textRight: {
+    textAlign: "right",
+  },
+  viaPill: {
+    alignItems: "center",
+    alignSelf: "stretch",
+    backgroundColor: "#FAF9F8",
+    borderColor: "#F0EEEE",
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    marginBottom: 16,
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  viaIcon: {
+    transform: [{ rotate: "90deg" }],
+  },
+  viaText: {
+    color: "#4E4946",
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 12,
+  },
+  tearRow: {
+    height: 26,
     justifyContent: "center",
-    marginBottom: 5,
-    marginTop: 3,
-    position: "relative",
+    marginBottom: 12,
+    marginHorizontal: -14,
   },
-  divider: {
-    backgroundColor: "#E6D3CE",
-    height: 1,
+  tearLine: {
+    borderColor: "#B9C7D3",
+    borderStyle: "dashed",
+    borderTopWidth: 1,
+    marginHorizontal: 18,
   },
-  edgeNotch: {
-    backgroundColor: NOTCH_FILL,
-    borderRadius: 17,
-    height: 34,
+  tearNotch: {
+    backgroundColor: "#F5F5F5",
+    borderRadius: 13,
+    height: 26,
     position: "absolute",
-    top: -1,
-    width: 34,
-    zIndex: 2,
+    top: 0,
+    width: 26,
   },
-  leftNotch: {
-    left: -26,
+  tearNotchLeft: {
+    left: -13,
   },
-  rightNotch: {
-    right: -26,
+  tearNotchRight: {
+    right: -13,
+  },
+  ticketBlueBar: {
+    backgroundColor: "#B0D8E2",
+    height: 14,
+    width: "100%",
   },
   noteBanner: {
-    backgroundColor: "rgba(226, 110, 79, 0.14)",
+    backgroundColor: "#FDECEA",
     borderRadius: 10,
-    marginHorizontal: 8,
     marginTop: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
   noteText: {
-    color: "#E26E4F",
-    fontFamily: "Poppins_500Medium",
+    color: "#E25A5A",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 12,
     lineHeight: 18,
+    textAlign: "center",
   },
   qrWrap: {
     alignItems: "center",
@@ -775,21 +849,21 @@ const styles = StyleSheet.create({
   },
   didYouKnowTitle: {
     color: "#36302B",
-    fontFamily: "Poppins_700Bold",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 20,
     marginBottom: 8,
   },
   didYouKnowText: {
     color: "#9B8E84",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 12,
     lineHeight: 18,
     marginBottom: 10,
   },
   dynamicPreview: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_500Medium",
-    fontSize: 14,
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 15,
     textAlign: "center",
   },
 });

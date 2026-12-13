@@ -7,7 +7,7 @@ export function BottomNav({ items }) {
 
   const handleNavPress = (item) => {
     if (item.label === "My Bookings") {
-      router.push("/booking-details");
+      router.push("/my-bookings");
     }
   };
 
@@ -55,12 +55,12 @@ const styles = StyleSheet.create({
   },
   navLabel: {
     color: "rgba(255,255,255,0.5)",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 11,
   },
   navLabelActive: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
   },
   homeIndicator: {
     backgroundColor: "rgba(255,255,255,0.45)",

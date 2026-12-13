@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
   },
   bannerLabel: {
     color: "#355088",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 14,
     position: "absolute",
     top: 14,

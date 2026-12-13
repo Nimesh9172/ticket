@@ -40,12 +40,12 @@ const styles = StyleSheet.create({
   },
   placeholderLabel: {
     color: "#5A668A",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 12,
   },
   factText: {
     color: "#4E5C81",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 12,
     lineHeight: 18,
     marginTop: 8,

@@ -7,7 +7,7 @@ export function SectionTitle({ title }) {
 const styles = StyleSheet.create({
   title: {
     color: "#33406D",
-    fontFamily: "Poppins_700Bold",
+    fontFamily: "Montserrat_700Bold",
     fontSize: 16,
     marginTop: 20,
     marginBottom: 10,

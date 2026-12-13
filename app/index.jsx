@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   },
   greeting: {
     color: "#33406D",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 13,
     marginTop: 15,
   },

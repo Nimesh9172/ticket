@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: "#061B50",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 11,
     textAlign: "center",
   },

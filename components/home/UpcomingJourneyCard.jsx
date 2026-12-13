@@ -1,5 +1,7 @@
+import { getBookingDates } from "@/constants/ticket";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 const NOTCH_SIZE = 26;
@@ -7,15 +9,7 @@ const NOTCH_OFFSET_X = "80%";
 
 export function UpcomingJourneyCard() {
   const router = useRouter();
-  const dateMinusTwoDays = new Date();
-  dateMinusTwoDays.setDate(dateMinusTwoDays.getDate() - 2);
-
-  const currentDateLabel = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    weekday: "short",
-    year: "2-digit",
-  }).format(dateMinusTwoDays);
+  const currentDateLabel = useMemo(() => getBookingDates().listDate, []);
 
   return (
     <View style={styles.shell}>
@@ -29,11 +23,13 @@ export function UpcomingJourneyCard() {
         <View style={styles.rule} />
         <View style={styles.stationRow}>
           <Text style={styles.stationCode}>VIRAR</Text>
-          <Text style={styles.stationCode}>CHURCHGATE</Text>
+          <Text style={styles.stationCode}>ANDHERI</Text>
         </View>
         <View style={styles.rule} />
         <View style={styles.bottomRow}>
-          <Text style={styles.status}>Unreserved</Text>
+          <Text numberOfLines={1} style={styles.status}>
+            Unreserved
+          </Text>
           <View style={styles.actions}>
             <Pressable
               android_ripple={{ color: "rgba(255,255,255,0.2)" }}
@@ -120,7 +116,7 @@ const styles = StyleSheet.create({
   },
   date: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 12,
   },
   rule: {
@@ -134,7 +130,7 @@ const styles = StyleSheet.create({
   },
   stationCode: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 12,
     letterSpacing: 1.2,
     textTransform: "uppercase",
@@ -146,15 +142,16 @@ const styles = StyleSheet.create({
   },
   status: {
     color: "#A8F5D0",
-    flex: 1,
-    fontFamily: "Poppins_700Bold",
-    fontSize: 13,
-    marginRight: 10,
+    flexGrow: 1,
+    flexShrink: 1,
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 12,
+    marginRight: 8,
   },
   actions: {
     flexDirection: "row",
     flexShrink: 0,
-    gap: 8,
+    gap: 6,
   },
   pill: {
     borderColor: "#FFFFFF",
@@ -169,7 +166,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   gradientFill: {
-    paddingHorizontal: 15,
+    paddingHorizontal: 10,
     paddingVertical: 2,
   },
   pillPressed: {
@@ -177,7 +174,7 @@ const styles = StyleSheet.create({
   },
   pillLabel: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Montserrat_500Medium",
     fontSize: 9,
   },
 });

@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
   label: {
     marginTop: 2,
     color: "#222840",
-    fontFamily: "Poppins_400Regular",
+    fontFamily: "Montserrat_400Regular",
     fontSize: 15,
     textAlign: "center",
   },
