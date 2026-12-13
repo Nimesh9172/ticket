@@ -1,4 +1,4 @@
-import { getBookingDates } from "@/constants/ticket";
+import { BOOKING, getBookingDates, useBookingVersion } from "@/constants/ticket";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
@@ -9,7 +9,11 @@ const NOTCH_OFFSET_X = "80%";
 
 export function UpcomingJourneyCard() {
   const router = useRouter();
-  const currentDateLabel = useMemo(() => getBookingDates().listDate, []);
+  const bookingVersion = useBookingVersion();
+  const currentDateLabel = useMemo(
+    () => getBookingDates().listDate,
+    [bookingVersion],
+  );
 
   return (
     <View style={styles.shell}>
@@ -22,8 +26,8 @@ export function UpcomingJourneyCard() {
         <Text style={styles.date}>{currentDateLabel}</Text>
         <View style={styles.rule} />
         <View style={styles.stationRow}>
-          <Text style={styles.stationCode}>VIRAR</Text>
-          <Text style={styles.stationCode}>ANDHERI</Text>
+          <Text style={styles.stationCode}>{BOOKING.source}</Text>
+          <Text style={styles.stationCode}>{BOOKING.destination}</Text>
         </View>
         <View style={styles.rule} />
         <View style={styles.bottomRow}>

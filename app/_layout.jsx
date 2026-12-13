@@ -9,9 +9,12 @@ import {
   AnimatedSplash,
   BootSplashStatic,
 } from "@/components/AnimatedSplash";
+import { LoginScreen } from "@/components/LoginScreen";
+import { promptFingerprint, subscribeLogout } from "@/constants/auth";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -23,9 +26,22 @@ export default function RootLayout() {
     Montserrat_800ExtraBold,
   });
 
-  const [splashDone, setSplashDone] = useState(false);
+  const [phase, setPhase] = useState("splash");
 
-  const handleSplashFinish = useCallback(() => setSplashDone(true), []);
+  const handleSplashFinish = useCallback(() => setPhase("biometric"), []);
+
+  useEffect(() => subscribeLogout(() => setPhase("login")), []);
+
+  useEffect(() => {
+    if (phase !== "biometric") return;
+    let cancelled = false;
+    promptFingerprint().then((ok) => {
+      if (!cancelled) setPhase(ok ? "app" : "login");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [phase]);
 
   useEffect(() => {
     if (!fontsLoaded) return;
@@ -45,7 +61,7 @@ export default function RootLayout() {
     };
   }, [fontsLoaded]);
 
-  if (!splashDone) {
+  if (phase === "splash") {
     return fontsLoaded ? (
       <AnimatedSplash
         fontsLoaded={fontsLoaded}
@@ -54,6 +70,14 @@ export default function RootLayout() {
     ) : (
       <BootSplashStatic />
     );
+  }
+
+  if (phase === "biometric") {
+    return <View style={{ flex: 1, backgroundColor: "#E7F6FB" }} />;
+  }
+
+  if (phase === "login") {
+    return <LoginScreen onSuccess={() => setPhase("app")} />;
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;

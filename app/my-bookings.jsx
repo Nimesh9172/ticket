@@ -1,4 +1,9 @@
-import { BOOKING, getBookingDates, HEADER_BLUE } from "@/constants/ticket";
+import {
+  BOOKING,
+  getBookingDates,
+  HEADER_BLUE,
+  useBookingVersion,
+} from "@/constants/ticket";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -29,7 +34,11 @@ export default function MyBookings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState("upcoming");
-  const listDate = useMemo(() => getBookingDates().listDate, []);
+  const bookingVersion = useBookingVersion();
+  const listDate = useMemo(
+    () => getBookingDates().listDate,
+    [bookingVersion],
+  );
   const showTicket = tab === "upcoming" || tab === "all";
 
   const handleBackPress = () => {

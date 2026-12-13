@@ -1,19 +1,39 @@
+import { MenuDrawer } from "@/components/home/MenuDrawer";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-export function BottomNav({ items }) {
+export function BottomNav({ items, active = "Home" }) {
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navItems = items.map((item) => ({
+    ...item,
+    active: item.label === active,
+  }));
 
   const handleNavPress = (item) => {
+    if (item.label === "Menu") {
+      setMenuOpen(true);
+      return;
+    }
+    if (item.label === active) return;
+    if (item.label === "Home") {
+      router.navigate("/");
+      return;
+    }
     if (item.label === "My Bookings") {
       router.push("/my-bookings");
+      return;
+    }
+    if (item.label === "You") {
+      router.push("/you");
     }
   };
 
   return (
     <View style={styles.nav}>
-      {items.map((item) => (
+      {navItems.map((item) => (
         <Pressable
           key={item.label}
           style={styles.navItem}
@@ -27,9 +47,11 @@ export function BottomNav({ items }) {
           <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>
             {item.label}
           </Text>
+          <View style={[styles.activeMark, item.active && styles.activeMarkOn]} />
         </Pressable>
       ))}
       {/* <View style={styles.homeIndicator} /> */}
+      <MenuDrawer onClose={() => setMenuOpen(false)} visible={menuOpen} />
     </View>
   );
 }
@@ -61,6 +83,16 @@ const styles = StyleSheet.create({
   navLabelActive: {
     color: "#FFFFFF",
     fontFamily: "Montserrat_500Medium",
+  },
+  activeMark: {
+    backgroundColor: "transparent",
+    borderRadius: 2,
+    height: 3,
+    marginTop: 4,
+    width: 36,
+  },
+  activeMarkOn: {
+    backgroundColor: "#FFFFFF",
   },
   homeIndicator: {
     backgroundColor: "rgba(255,255,255,0.45)",

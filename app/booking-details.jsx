@@ -1,4 +1,9 @@
-import { BOOKING, getBookingDates, HEADER_BLUE } from "@/constants/ticket";
+import {
+  BOOKING,
+  getBookingDates,
+  HEADER_BLUE,
+  useBookingVersion,
+} from "@/constants/ticket";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import * as Brightness from "expo-brightness";
@@ -74,8 +79,8 @@ function PreviewSideStrip({ side, label }) {
   );
 }
 
-/** Initial preview countdown (displayed as 04:59). */
-const PREVIEW_DURATION_SEC = 4 * 60 + 59;
+/** Initial preview countdown (displayed as 05:00). */
+const PREVIEW_DURATION_SEC = 5 * 60;
 
 const TIMER_DIGIT_HEIGHT = 48;
 const TIMER_PAIR_WIDTH = 50;
@@ -221,7 +226,8 @@ function DetailField({ label, value, align }) {
 
 export default function BookingDetails() {
   const router = useRouter();
-  const dates = useMemo(() => getBookingDates(), []);
+  const bookingVersion = useBookingVersion();
+  const dates = useMemo(() => getBookingDates(), [bookingVersion]);
 
   useFocusEffect(
     useCallback(() => {

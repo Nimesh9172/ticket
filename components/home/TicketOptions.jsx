@@ -1,18 +1,38 @@
+import { BookingEditor } from "@/components/BookingEditor";
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 export function TicketOptions({ options }) {
+  const [editorOpen, setEditorOpen] = useState(false);
+
   return (
     <View style={styles.grid}>
       {options.map((option) => (
-        <TicketOptionCard key={option.title} option={option} />
+        <TicketOptionCard
+          key={option.title}
+          onLongPress={
+            option.title === "Unreserved"
+              ? () => setEditorOpen(true)
+              : undefined
+          }
+          option={option}
+        />
       ))}
+      <BookingEditor
+        onClose={() => setEditorOpen(false)}
+        visible={editorOpen}
+      />
     </View>
   );
 }
 
-function TicketOptionCard({ option }) {
+function TicketOptionCard({ option, onLongPress }) {
   return (
-    <Pressable style={styles.option}>
+    <Pressable
+      delayLongPress={450}
+      onLongPress={onLongPress}
+      style={styles.option}
+    >
       <View style={styles.reservedImageContainer}>
         <Image source={option.image} style={styles.reservedImage} />
       </View>
